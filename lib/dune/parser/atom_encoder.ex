@@ -279,6 +279,7 @@ defmodule Dune.Parser.AtomEncoder do
   end
 
   defp get_module_acc(nil), do: %{}
+  defp get_module_acc(%AtomMapping{modules: modules}) when map_size(modules) == 0, do: %{}
 
   defp get_module_acc(%AtomMapping{atoms: atoms, modules: modules}) do
     reverse_atoms = Map.new(atoms, fn {atom, string} -> {string, atom} end)

@@ -71,6 +71,16 @@ defmodule Dune.SessionTest do
              } = session
     end
 
+    test "introduces a module after mapping its name as an atom" do
+      session =
+        Session.new()
+        |> Session.eval_string("atom = :Aa")
+        |> Session.eval_string("mod = Aa")
+        |> Session.eval_string("{atom, Bb, mod == Aa}")
+
+      assert %Success{inspected: "{:Aa, Bb, true}"} = session.last_result
+    end
+
     test "keeps the module mapping" do
       session =
         Session.new()
