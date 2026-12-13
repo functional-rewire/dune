@@ -2,6 +2,8 @@
 
 ## Dev
 
+- Restore support for maps in `Dune.Opts.validate!/1` after the addition of `:parse_timeout`.
+
 ## v0.3.18 (2026-10-07)
 
 - Add a `:parse_timeout` option to specify the maximum time spent during parsing.

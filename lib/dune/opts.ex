@@ -23,7 +23,7 @@ defmodule Dune.Opts do
   - `max_heap_size`:
     Limits the memory usage of the evaluation process using the
     [`max_heap_size` flag](https://erlang.org/doc/man/erlang.html#process_flag_max_heap_size).
-    Should be an integer `> 0`. Defaults to `30_000`.
+    Should be an integer `> 0`. Defaults to `50_000`.
   - `max_reductions`:
     Limits the number of CPU cycles of the evaluation process.
     The erlang pre-emptive scheduler is using reductions to measure work being done by processes,
@@ -117,7 +117,7 @@ defmodule Dune.Opts do
       ** (ArgumentError) atom_pool_size should be an integer >= 0
 
       iex> Dune.Opts.validate!(max_length: 0)
-      ** (ArgumentError) atom_pool_size should be an integer > 0
+      ** (ArgumentError) max_length should be an integer > 0
 
       iex> Dune.Opts.validate!(allowlist: DoesNotExists)
       ** (ArgumentError) could not load module DoesNotExists due to reason :nofile
@@ -142,7 +142,9 @@ defmodule Dune.Opts do
 
   """
   @spec validate!(Keyword.t() | map) :: t
-  def validate!(opts) do
+  def validate!(opts) when is_map(opts), do: validate!(Map.to_list(opts))
+
+  def validate!(opts) when is_list(opts) do
     struct = struct(__MODULE__, opts) |> do_validate()
 
     if Keyword.has_key?(opts, :parse_timeout) do
@@ -159,7 +161,7 @@ defmodule Dune.Opts do
 
   defp do_validate(%{max_length: max_length})
        when not (is_integer(max_length) and max_length > 0) do
-    raise ArgumentError, message: "atom_pool_size should be an integer > 0"
+    raise ArgumentError, message: "max_length should be an integer > 0"
   end
 
   defp do_validate(%{allowlist: allowlist}) when not is_atom(allowlist) do
