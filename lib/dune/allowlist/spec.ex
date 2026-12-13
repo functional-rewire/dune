@@ -67,6 +67,40 @@ defmodule Dune.Allowlist.Spec do
     %{spec | modules: Map.put(modules, module, functions)}
   end
 
+  @spec restrict(t, module, :all | [only: [atom]]) :: t
+  def restrict(%__MODULE__{modules: modules} = spec, module, opts) do
+    case modules do
+      %{^module => functions} ->
+        restricted = restrict_functions(functions, opts)
+        %{spec | modules: Map.put(modules, module, restricted)}
+
+      _ ->
+        raise ArgumentError, "module #{inspect(module)} is not in the inherited allowlist"
+    end
+  end
+
+  defp restrict_functions(functions, :all) do
+    Enum.map(functions, fn {name, arity, _} -> {name, arity, :restricted} end)
+  end
+
+  defp restrict_functions(functions, only: names) when is_list(names) do
+    known_names = MapSet.new(functions, &elem(&1, 0))
+
+    Enum.each(names, fn name ->
+      unless name in known_names do
+        raise ArgumentError, "unknown inherited function #{inspect(name)}"
+      end
+    end)
+
+    Enum.map(functions, fn {name, arity, _} = entry ->
+      if name in names, do: {name, arity, :restricted}, else: entry
+    end)
+  end
+
+  defp restrict_functions(_functions, opts) do
+    raise ArgumentError, "expected :all or only: [names], got: #{inspect(opts)}"
+  end
+
   defp classify_functions(functions, :all) do
     Enum.map(functions, fn {fun_name, arity} -> {fun_name, arity, :allowed} end)
   end

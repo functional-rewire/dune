@@ -26,7 +26,7 @@ defmodule Dune.Allowlist do
   ## Extending an existing allowlist
 
   Defining an allowlist from scratch can be both daunting and risky.
-  It is possible to extend an exisiting allowlist instead using the `extend` option:
+  It is possible to extend an existing allowlist using the `extend` option:
 
       defmodule ExtendedAllowlist do
         use Dune.Allowlist, extend: Dune.Allowlist.Default
@@ -36,8 +36,17 @@ defmodule Dune.Allowlist do
 
       Dune.eval_string("SomeModule.authorized(123)", allowlist: ExtendedAllowlist)
 
-  Note: currently, it is not possible to add or restrict functions from modules
-  that have already been specified.
+  Use `restrict/2` to remove permissions inherited from the parent allowlist:
+
+      defmodule FormulaAllowlist do
+        use Dune.Allowlist, extend: Dune.Allowlist.Default
+
+        restrict Process, :all
+        restrict Enum, only: [:shuffle]
+      end
+
+  Other entries keep their inherited status, including any shims.
+  Use `allow/2` only for modules that the parent does not specify.
 
   ## Documentation generation
 
@@ -108,11 +117,12 @@ defmodule Dune.Allowlist do
     extend = extract_extend_opt(opts, __CALLER__)
 
     quote do
-      import Dune.Allowlist, only: [allow: 2]
+      import Dune.Allowlist, only: [allow: 2, restrict: 2]
 
       @behaviour Dune.Allowlist
 
       Module.register_attribute(__MODULE__, :allowlist, accumulate: true)
+      Module.register_attribute(__MODULE__, :dune_restrictions, accumulate: true)
 
       Module.put_attribute(__MODULE__, :extend_allowlist, unquote(extend))
 
@@ -145,6 +155,19 @@ defmodule Dune.Allowlist do
   defmacro allow(module, status) do
     quote do
       Module.put_attribute(__MODULE__, :allowlist, {unquote(module), unquote(status)})
+    end
+  end
+
+  @doc """
+  Restricts calls to functions or macros in a module inherited via `extend:`.
+
+  Use `:all` for the entire module or `only: [:name, ...]` for every arity
+  of the listed names. Restrictions accumulate. Unknown modules and names
+  raise at compile time.
+  """
+  defmacro restrict(module, opts) do
+    quote do
+      Module.put_attribute(__MODULE__, :dune_restrictions, {unquote(module), unquote(opts)})
     end
   end
 
@@ -191,8 +214,14 @@ defmodule Dune.Allowlist do
         allowlist when is_atom(allowlist) -> allowlist.spec()
       end
 
+    restricted_spec =
+      Module.get_attribute(module, :dune_restrictions)
+      |> Enum.reduce(base_spec, fn {module, opts}, acc ->
+        Dune.Allowlist.Spec.restrict(acc, module, opts)
+      end)
+
     Module.get_attribute(module, :allowlist)
-    |> Enum.reduce(base_spec, fn {module, status}, acc ->
+    |> Enum.reduce(restricted_spec, fn {module, status}, acc ->
       Dune.Allowlist.Spec.add_new_module(acc, module, status)
     end)
   end
